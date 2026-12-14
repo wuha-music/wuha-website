@@ -179,11 +179,19 @@ function setMenu(o){if(!menu)return;menu.hidden=!o;document.documentElement.styl
 burgers.forEach(function(b){b.addEventListener('click',function(){setMenu(true);});});
 if(menu){menu.querySelector('button').addEventListener('click',function(){setMenu(false);});[].forEach.call(menu.querySelectorAll('a'),function(a){a.addEventListener('click',function(){setMenu(false);});});document.addEventListener('keydown',function(e){if(e.key==='Escape')setMenu(false);});}
 var f=document.querySelector('#newsletter form');
-if(f)f.addEventListener('submit',function(e){e.preventDefault();var ok=f.querySelector('[data-if="sent"]'),er=f.querySelector('[data-if="nlError"]'),bt=f.querySelector('button[type="submit"]');ok.hidden=true;er.hidden=true;bt.disabled=true;
- fetch('https://www.wuha.world/wp-admin/admin-ajax.php',{method:'POST',body:new URLSearchParams({action:'wuha_subscribe',email:f.email.value,lang:f.lang.value,website:f.website.value})})
+var AJ='https://www.wuha.world/wp-admin/admin-ajax.php',pw=null;
+function hx(b){return [].map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
+function solve(){return fetch(AJ+'?action=wuha_challenge',{cache:'no-store'}).then(function(r){return r.json();}).then(function(c){var enc=new TextEncoder(),n=0;
+ function step(){var batch=[];for(var i=0;i<200&&n<=c.maxnumber;i++,n++)batch.push(n);if(!batch.length)throw new Error('pow');
+  return Promise.all(batch.map(function(k){return crypto.subtle.digest('SHA-256',enc.encode(c.salt+k)).then(function(d){return hx(d)===c.challenge?k:-1;});})).then(function(rs){var k=rs.filter(function(x){return x>=0;})[0];if(k!==undefined)return btoa(JSON.stringify({algorithm:c.algorithm,challenge:c.challenge,number:k,salt:c.salt,signature:c.signature}));return step();});}
+ return step();});}
+function prep(){pw=solve();pw.catch(function(){pw=null;});}
+if(f){if('IntersectionObserver' in window){var po=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting;})){po.disconnect();prep();}},{rootMargin:'600px'});po.observe(f);}else prep();f.addEventListener('focusin',function(){if(!pw)prep();});}
+if(f)f.addEventListener('submit',function(e){e.preventDefault();var ok=f.querySelector('[data-if="sent"]'),er=f.querySelector('[data-if="nlError"]'),bt=f.querySelector('button[type="submit"]');ok.hidden=true;er.hidden=true;bt.disabled=true;if(!pw)prep();var p=pw;pw=null;
+ p.then(function(sol){return fetch(AJ,{method:'POST',body:new URLSearchParams({action:'wuha_subscribe',email:f.email.value,lang:f.lang.value,website:f.website.value,pow:sol})});})
  .then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});})
  .then(function(x){if(x.j&&x.j.ok){ok.hidden=false;f.reset();wuhaTrack('newsletter_signup',{language:f.lang.value});}else{var m=er.querySelector('[data-msg]');if(x.s===429)m.textContent='Too many sign-ups from your connection. Please try again later.';else if(x.j&&x.j.error==='email')m.textContent='Please check your email address.';er.hidden=false;}})
- .catch(function(){er.hidden=false;}).then(function(){bt.disabled=false;});});
+ .catch(function(){er.hidden=false;}).then(function(){bt.disabled=false;prep();});});
 })();'''
 
 SUB_JS = '''(function(){
