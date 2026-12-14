@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: WUHA Subscribe
- * Description: Newsletter sign-up endpoint for the static wuha.world site. Adds the email to the MailPoet list "English" or "Deutsch" and sends MailPoet's confirmation email (double opt-in).
- * Version: 1.5.0
+ * Description: WUHA Newsletter: sign-up endpoint for the static wuha.world site with bot protection, own lists and subscribers, double opt-in, newsletters over SMTP with open and click statistics. Can still hand sign-ups to MailPoet.
+ * Version: 2.0.0
  * Author: WUHA
  * Requires PHP: 7.4
  */
@@ -21,6 +21,12 @@ const WUHA_POW_MIN_AGE = 3;        // seconds between page load and sign-up
 if (!defined('WUHA_CONFIRMED_URL')) {
     define('WUHA_CONFIRMED_URL', 'https://www.wuha.world/confirmed/');
 }
+
+require_once __DIR__ . '/inc/nl-core.php';
+if (is_admin()) {
+    require_once __DIR__ . '/inc/nl-admin.php';
+}
+register_activation_hook(__FILE__, 'wuha_nl_install');
 
 // admin-ajax.php is used instead of the REST API, which "Disable REST API" blocks for visitors
 add_action('wp_ajax_nopriv_wuha_subscribe', 'wuha_sub_ajax');
@@ -167,6 +173,10 @@ function wuha_sub_handle(array $in)
     set_transient($day_key, $day + 1, DAY_IN_SECONDS);
     set_transient($mail_key, 1, DAY_IN_SECONDS);
 
+    if (wuha_nl_own()) {
+        $r = wuha_nl_signup($email, $lang);
+        return $r === true ? [['ok' => true], 200] : wuha_sub_error($r, 500);
+    }
     if (!class_exists('\MailPoet\API\API')) {
         return wuha_sub_error('mailpoet_missing', 500);
     }
@@ -234,5 +244,5 @@ function wuha_sub_confirm_redirect()
 }
 add_action('template_redirect', 'wuha_sub_confirm_redirect', 1);
 add_action('send_headers', function () {
-    header('X-WUHA-Subscribe: 1.5');
+    header('X-WUHA-Subscribe: 2.0');
 });
