@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"   # daily, after the WUHA Dashboard update (05:23): fresh "WUHA in numbers"
 
 concurrency:
   group: deploy

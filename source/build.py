@@ -252,6 +252,57 @@ def links(s, depth):
     return s
 
 BUILD = os.environ.get('GITHUB_SHA', 'local')[:7]
+
+# ---- WUHA in numbers: same figures as the WUHA Dashboard (wuha-music/wuha-dashboard) ----
+NUM_CACHE = os.path.join(SRC, 'numbers.json')
+def dashboard_numbers():
+    import urllib.request
+    base = 'https://raw.githubusercontent.com/wuha-music/wuha-dashboard/main/data/'
+    get = lambda f: json.load(urllib.request.urlopen(base + f, timeout=30))
+    h, F = get('history.json'), get('playlists_found.json')
+    S = h['snapshots']
+    fans = 0
+    for p in ('instagram', 'facebook', 'tiktok', 'youtube', 'soundcloud', 'whatsapp', 'bandsintown'):
+        xs = [S[d][p]['followers'] for d in sorted(S) if isinstance(S[d].get(p, {}).get('followers'), (int, float))]
+        fans += xs[-1] if xs else 0
+    sp = [v['followers'] for k, v in sorted(h.get('spotify_daily', {}).items()) if v.get('followers')]
+    fans += sp[-1] if sp else 0
+    def fol(t):
+        m = re.search(r'([\d.,]+)\s*([KkMm])?', str(t or ''))
+        return round(float(m.group(1).replace(',', '.')) * {'k': 1e3, 'm': 1e6}.get((m.group(2) or '').lower(), 1)) if m else 0
+    pl = list(F['playlists'].values())
+    ok = [e for e in pl if e.get('verified') and e.get('status') == 'aktiv']
+    part = [e for e in pl if not e.get('verified') and e.get('status') == 'teilweise']
+    pend = list(F.get('pending', {}).values())
+    top = sorted(ok, key=lambda e: -(e.get('followers') or fol(e.get('followers_text'))))[:6]
+    return dict(
+        fans=fans,
+        playlists=len(ok) + len(part) + len(pend),
+        placements=sum(e.get('count', 0) for e in ok) + len(part) + sum(max(1, len(x.get('songs') or [])) for x in pend),
+        followers=sum(e.get('followers') or fol(e.get('followers_text')) for e in ok + part) + sum(fol(x.get('followers_text')) for x in pend),
+        asof=F['updated'][:10],
+        top=[dict(name=e['name'], url=e['url'], followers=e.get('followers') or fol(e.get('followers_text')),
+                  songs=[x['title'] for x in sorted(e.get('songs', []), key=lambda x: x.get('pos') or 9999)]) for e in top])
+try:
+    NUM = dashboard_numbers()
+    json.dump(NUM, open(NUM_CACHE, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+    print('numbers from dashboard, as of', NUM['asof'])
+except Exception as e:
+    print('dashboard not reachable (%s), using source/numbers.json' % e)
+    NUM = json.load(open(NUM_CACHE, encoding='utf8'))
+
+def nice_song(t):
+    return re.sub(r'\s+-\s+(.+)$', r' (\1)', t)
+def nice_pl(n):
+    n = re.sub(r'\s*(by\s+)?Linktr\.ee/\S+', '', n).strip()
+    return n.split(' | ')[0] if len(n) > 32 and ' | ' in n else n
+TOP_PL = ''.join(
+    '<li style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid #1E1E1E;">'
+    '<a href="%s" aria-label="%s on Spotify" style="flex: 1 1 220px; min-width: 0; font-weight: 600; color: #F5F5F5; text-decoration: none;">%s <span aria-hidden="true" style="color: #FF2E88;">&#8599;</span></a>'
+    '<span style="flex: 1 1 200px; min-width: 0; color: #8A8A8A; font-size: 14px;">%s</span>'
+    '<span style="flex: 0 0 auto; font-family: Anton, Impact, sans-serif; font-size: 20px; letter-spacing: 0.04em;">%s</span></li>'
+    % (t['url'], esc(nice_pl(t['name'])), esc(nice_pl(t['name'])), esc(', '.join(nice_song(x) for x in t['songs'])), '{:,}'.format(t['followers']))
+    for t in NUM['top'])
 for page in PAGES:
     src, odir, depth, title, desc = page[:5]
     song = page[5] if len(page) > 5 else None
@@ -264,14 +315,15 @@ for page in PAGES:
                navHidden='true', navTransform='translateY(-100%)', navOpacity='0', navVisibility='hidden', navDelay='450ms', navTab='-1',
                navBg='rgba(10,10,10,1)', navPad='22px', logoH='34px',
                featured=dict(links=featured), songs=songs, videos=videos, airplays=airplays, channels=channels,
-               num=dict(fans='1,961', playlists='70', followers='43,663', placements='85'))
+               num=dict({k: '{:,}'.format(NUM[k]) for k in ('fans', 'playlists', 'followers', 'placements')}, asof='.'.join(reversed(NUM['asof'].split('-')))))
     if song:
         ctx['song'] = dict(song, coverSrc='/_blob/' + song['cover'], hasIswc=bool(song['iswc']),
                            creditRows=[dict(k=k, v=v) for k, v in song['credits']],
                            blocks=[dict(t=x['t'], isHead=x['h'], isText=not x['h']) for x in song['story']])
         ctx['others'] = [dict(title=o['title'], short=o['short'], coverSrc='/_blob/' + o['cover'], href='../' + o['slug'] + '/') for o in SONGS if o['slug'] != song['slug']]
-    for k, n in [('fans', 1961), ('playlists', 70), ('followers', 43663), ('placements', 85)]:
-        body = body.replace('">{{num.%s}}</strong>' % k, '" data-count="%d">{{num.%s}}</strong>' % (n, k))
+    for k in ('fans', 'playlists', 'followers', 'placements'):
+        body = body.replace('">{{num.%s}}</strong>' % k, '" data-count="%d">{{num.%s}}</strong>' % (NUM[k], k))
+    body = body.replace('<!--TOP_PLAYLISTS-->', TOP_PL)
     html = render(body, ctx)
     html = re.sub(r'/_blob/([0-9a-f]{32})', lambda m: B(m.group(1), depth), html)
     # song cover/blob refs inside data were ids: map bare ids too
