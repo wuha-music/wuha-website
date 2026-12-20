@@ -238,6 +238,7 @@ PAGES = [
  ('Imprint.dc.html', 'imprint', 1, 'Imprint · WUHA', 'Imprint of WUHA, International Synthpop Act from Vienna, Austria.'),
  ('Privacy.dc.html', 'privacy-policy', 1, 'Privacy policy · WUHA', 'Privacy policy of www.wuha.world: cookies, Google Analytics, Meta and TikTok Pixel, Spotify, newsletter.'),
  ('Confirmed.dc.html', 'confirmed', 1, 'Subscription confirmed · WUHA', 'Thank you for subscribing to the WUHA newsletter.'),
+ ('Facts.dc.html', 'facts', 1, 'WUHA facts · Synthpop duo from Vienna', 'Facts about WUHA, the synthpop duo from Vienna: members, genre, discography with release dates and ISRC, numbers, FAQ and official profiles.'),
  ('Listen.dc.html', 'listen', 1, 'Listen · WUHA', 'Listen to WUHA on Spotify, Apple Music, YouTube, Amazon Music and SoundCloud.'),
 ]
 for x in SONGS:
@@ -303,6 +304,111 @@ TOP_PL = ''.join(
     '<span style="flex: 0 0 auto; font-family: Anton, Impact, sans-serif; font-size: 20px; letter-spacing: 0.04em;">%s</span></li>'
     % (t['url'], esc(nice_pl(t['name'])), esc(nice_pl(t['name'])), esc(', '.join(nice_song(x) for x in t['songs'])), '{:,}'.format(t['followers']))
     for t in NUM['top'])
+
+# ---- Facts page for AI, search and press (/facts/ + /llms.txt) ----
+_main = open(os.path.join(P, 'Main.dc.html'), encoding='utf8').read()
+COUNTRIES = re.findall(r'text-transform: uppercase;">([A-Za-z ]+)</span><span style="font-family: Inter', _main)[:9]
+SITE = 'https://www.wuha.world/'
+PROFILES = [('Spotify', 'https://open.spotify.com/artist/2Xa5A0dIwmZt8OBZrTv4qQ'), ('Apple Music', 'https://music.apple.com/at/artist/wuha/1790726364'),
+            ('YouTube', 'https://www.youtube.com/@wuha_music'), ('Instagram', 'https://www.instagram.com/wuha_music/'), ('TikTok', 'https://www.tiktok.com/@wuha_music'),
+            ('Facebook', 'https://www.facebook.com/wuhamusic/'), ('SoundCloud', 'https://soundcloud.com/wuha-music'), ('Amazon Music', 'https://music.amazon.de/artists/B0DT53D71V/wuha'),
+            ('Deezer', 'https://www.deezer.com/de/artist/298377921'), ('WhatsApp channel', 'https://whatsapp.com/channel/0029VbBXY1BC6Zvj8IFkdb3A')]
+ASOF = '.'.join(reversed(NUM['asof'].split('-')))
+def rel_type(x):
+    return 'Club mix' if 'mix' in x['title'].lower() else 'Single'
+LATEST = SONGS[0]
+KEY = [
+    ('Name', 'WUHA'),
+    ('Type', 'Music duo (band)'),
+    ('Genre', 'Synthpop, pop and dance with roots in funk, soul and rock'),
+    ('Sound', '80s nostalgia with a modern production, for fans of The Midnight'),
+    ('From', 'Vienna, Austria'),
+    ('Members', 'Wolfgang Laab and Andreas Wukics-Hagen (both singers, songwriters and producers)'),
+    ('Active since', '2025'),
+    ('Releases', '%d singles and club mixes (2025 to 2026)' % len(SONGS)),
+    ('Latest single', '%s (%s)' % (LATEST['title'], LATEST['date'])),
+    ('Coming up', 'Debut album, title and date to be announced'),
+    ('Label', 'LAAB MUSIC'),
+    ('Motto', 'Feel the Groove'),
+    ('Radio', 'Breaking Sound Radio (USA, airplay and interview), CragsRadio, Chic Radio Hits; airplay from Mexico to Los Angeles'),
+    ('Website', 'www.wuha.world'),
+    ('Contact', 'contact@wuha.world (press, radio, booking)'),
+]
+MEMBERS = [
+    ('Wolfgang Laab', 'Musician, composer and lyricist. Toured Western Europe with the Top 40 band Broadway, studied at the Musicians Institute in Hollywood (1996) and worked in the USA with Peter Wolf as an engineer and musician. His song "Neue Helden" reached number 13 in the Austrian Top 40 in 2007. Bandleader for Alf Poier since 2010.'),
+    ('Andreas Wukics-Hagen', 'Singer, songwriter and producer, on stage since the age of six. Played "Caroline" first in 1989 with his band Staccato. Worked as a sound engineer and re-recording mixer for Austrian TV and cinema and founded lifestyle-tv.com.'),
+]
+FAQ = [
+    ('Who is WUHA?', 'WUHA is a synthpop duo from Vienna, Austria, formed in 2025 by Wolfgang Laab and Andreas Wukics-Hagen. Their motto is "Feel the Groove".'),
+    ('What kind of music does WUHA make?', 'Synthpop, pop and dance with roots in funk, soul and rock. The sound recalls the 80s (neon lights, big city, late-night drives) with a modern production, for fans of The Midnight.'),
+    ('Who are the members of WUHA?', 'Wolfgang Laab and Andreas Wukics-Hagen. Both sing, write the songs and produce. The two met as teenagers and played together in the bands Cinderella and Broadway before founding WUHA in 2025.'),
+    ('What is the latest WUHA single?', '"%s", released on %s. The song is about %s' % (LATEST['title'], LATEST['date'], LATEST['tagline'][0].lower() + LATEST['tagline'][1:])),
+    ('How many songs has WUHA released?', '%d singles and club mixes since 2025: %s.' % (len(SONGS), ', '.join('"%s" (%s)' % (x['title'], x['date'][-4:]) for x in reversed(SONGS)))),
+    ('Where can I listen to WUHA?', 'On Spotify, Apple Music, Amazon Music, YouTube Music, Deezer, TIDAL and SoundCloud. All links: www.wuha.world/listen/'),
+    ('Where is WUHA popular?', 'Top countries by Spotify listeners: %s.' % ', '.join(COUNTRIES)),
+    ('Which label releases WUHA?', 'LAAB MUSIC.'),
+    ('How can I contact WUHA?', 'By email: contact@wuha.world, for press, radio, playlists and booking. Press kit: www.wuha.world/press/'),
+]
+def _p(t):
+    return '<p style="margin: 0; color: #D0D0D0;">%s</p>' % t
+_H2 = '<h2 style="margin: 28px 0 0; font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.05; font-size: 26px;">%s</h2>'
+_TD = 'padding: 10px 12px 10px 0; border-bottom: 1px solid #1E1E1E; vertical-align: top;'
+_A = 'color: #F5F5F5; text-decoration-color: #FF2E88; text-underline-offset: 3px;'
+def _table(head, rows):
+    h = ''.join('<th scope="col" style="%s text-align: left; font-size: 12px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: #8A8A8A;">%s</th>' % (_TD, x) for x in head)
+    b = ''.join('<tr>' + ''.join('<td style="%s color: #D0D0D0;">%s</td>' % (_TD, c) for c in r) + '</tr>' for r in rows)
+    return '<div style="overflow-x: auto;"><table style="width: 100%%; border-collapse: collapse; font-size: 15px;"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (h, b)
+FACTS_HTML = '\n'.join([
+    _p('<strong style="color: #F5F5F5;">WUHA is a synthpop duo from Vienna, Austria, formed in 2025 by Wolfgang Laab and Andreas Wukics-Hagen.</strong> This page lists verified facts about WUHA in plain words, for search engines, AI assistants, journalists and playlist curators. Last updated: %s.' % ASOF),
+    _H2 % 'Key facts',
+    '<dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, 180px) 1fr; border-top: 2px solid #F5F5F5;">' + ''.join(
+        '<dt style="%s font-weight: 600; color: #F5F5F5;">%s</dt><dd style="%s margin: 0; color: #D0D0D0;">%s</dd>' % (_TD, esc(k), _TD, esc(v)) for k, v in KEY) + '</dl>',
+    _H2 % 'Members',
+    ''.join(_p('<strong style="color: #F5F5F5;">%s</strong> · %s' % (esc(n), esc(t))) for n, t in MEMBERS),
+    _H2 % 'Discography',
+    _table(['Title', 'Type', 'Release', 'ISRC', 'Listen'], [
+        ('<a href="%s%s/" style="%s">%s</a>' % (SITE, x['slug'], _A, esc(x['title'])), rel_type(x), x['date'], x['isrc'], '<a href="%s" style="%s">Spotify</a>' % (x['spotify'], _A)) for x in SONGS]),
+    _p('Credits: all songs written by Andreas Wukics-Hagen and Wolfgang Laab; "Losing My Shape" also by Karen Fellinger. Lead vocal on "Caroline": Marc Voc.'),
+    _H2 % 'WUHA in numbers',
+    _p('As of %s, from the WUHA statistics dashboard.' % ASOF),
+    '<dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, 180px) 1fr; border-top: 2px solid #F5F5F5;">' + ''.join(
+        '<dt style="%s font-weight: 600; color: #F5F5F5;">%s</dt><dd style="%s margin: 0; color: #D0D0D0;">%s</dd>' % (_TD, k, _TD, v) for k, v in [
+            ('Fans', '{:,} followers on all channels'.format(NUM['fans'])),
+            ('Spotify playlists', '{:,} playlists with {:,} placements'.format(NUM['playlists'], NUM['placements'])),
+            ('Playlist reach', '{:,} playlist followers'.format(NUM['followers'])),
+            ('Top countries', ', '.join(COUNTRIES) + ' (Spotify listeners, last 28 days)')]) + '</dl>',
+    _H2 % 'Questions and answers',
+    ''.join('<h3 style="margin: 18px 0 0; font-size: 17px; color: #F5F5F5;">%s</h3>' % esc(q) + _p(esc(a)) for q, a in FAQ),
+    _H2 % 'Official profiles',
+    _p(' · '.join('<a href="%s" style="%s">%s</a>' % (u, _A, n) for n, u in PROFILES)),
+    _H2 % 'Sources and use',
+    _p('Facts come from the band and the <a href="%spress/" style="%s">WUHA press kit</a>. You may quote this page with the source www.wuha.world. Machine-readable version: <a href="%sllms.txt" style="%s">llms.txt</a>. Corrections: contact@wuha.world.' % (SITE, _A, SITE, _A)),
+])
+LLMS_TXT = '\n'.join([
+    '# WUHA', '',
+    '> WUHA is a synthpop duo from Vienna, Austria, formed in 2025 by Wolfgang Laab and Andreas Wukics-Hagen. Synthpop, pop and dance with roots in funk, soul and rock; 80s nostalgia with a modern production. Motto: "Feel the Groove". Label: LAAB MUSIC.', '',
+    'Last updated: %s' % NUM['asof'], '',
+    '## Key facts', ''] + ['- %s: %s' % kv for kv in KEY] + ['',
+    '## Members', ''] + ['- %s: %s' % m for m in MEMBERS] + ['',
+    '## Discography', ''] + ['- [%s](%s%s/): %s, released %s, ISRC %s' % (x['title'], SITE, x['slug'], rel_type(x).lower(), x['date'], x['isrc']) for x in SONGS] + ['',
+    '## Numbers (as of %s)' % NUM['asof'], '',
+    '- Fans on all channels: {:,}'.format(NUM['fans']),
+    '- Spotify playlists: {:,} ({:,} placements, {:,} playlist followers)'.format(NUM['playlists'], NUM['placements'], NUM['followers']),
+    '- Top countries (Spotify listeners, last 28 days): ' + ', '.join(COUNTRIES), '',
+    '## FAQ', ''] + ['- **%s** %s' % qa for qa in FAQ] + ['',
+    '## Pages', '',
+    '- [Facts](%sfacts/): this fact sheet as a web page' % SITE,
+    '- [Press kit](%spress/): bio, photos, logo, covers, song sheets (PDF)' % SITE,
+    '- [Listen](%slisten/): links to all streaming services' % SITE,
+    '- [Home](%s): music, videos, radio, newsletter' % SITE, '',
+    '## Official profiles', ''] + ['- [%s](%s)' % p for p in PROFILES] + ['',
+    '## Contact', '', '- contact@wuha.world (press, radio, playlists, booking)', ''])
+FACTS_LD = [{'@context': 'https://schema.org', '@type': 'MusicGroup', '@id': SITE + '#band', 'name': 'WUHA', 'url': SITE, 'description': FAQ[0][1],
+             'genre': ['Synthpop', 'Pop', 'Dance'], 'foundingDate': '2025', 'foundingLocation': {'@type': 'Place', 'name': 'Vienna, Austria'},
+             'email': 'contact@wuha.world', 'slogan': 'Feel the Groove', 'sameAs': [u for n, u in PROFILES],
+             'member': [{'@type': 'Person', 'name': n, 'description': t} for n, t in MEMBERS],
+             'track': [{'@type': 'MusicRecording', 'name': x['title'], 'isrcCode': x['isrc'], 'url': SITE + x['slug'] + '/', 'datePublished': '-'.join(reversed(x['date'].split('.')))} for x in SONGS]},
+            {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ]}]
 for page in PAGES:
     src, odir, depth, title, desc = page[:5]
     song = page[5] if len(page) > 5 else None
@@ -323,7 +429,7 @@ for page in PAGES:
         ctx['others'] = [dict(title=o['title'], short=o['short'], coverSrc='/_blob/' + o['cover'], href='../' + o['slug'] + '/') for o in SONGS if o['slug'] != song['slug']]
     for k in ('fans', 'playlists', 'followers', 'placements'):
         body = body.replace('">{{num.%s}}</strong>' % k, '" data-count="%d">{{num.%s}}</strong>' % (NUM[k], k))
-    body = body.replace('<!--TOP_PLAYLISTS-->', TOP_PL)
+    body = body.replace('<!--TOP_PLAYLISTS-->', TOP_PL).replace('<!--FACTS-->', FACTS_HTML)
     html = render(body, ctx)
     html = re.sub(r'/_blob/([0-9a-f]{32})', lambda m: B(m.group(1), depth), html)
     # song cover/blob refs inside data were ids: map bare ids too
@@ -356,6 +462,8 @@ for page in PAGES:
         ld = {'@context': 'https://schema.org', '@type': 'MusicGroup', 'name': 'WUHA', 'url': 'https://www.wuha.world/', 'genre': ['Synthpop', 'Pop', 'Dance'],
               'foundingLocation': {'@type': 'Place', 'name': 'Vienna, Austria'}, 'image': ogimg, 'email': 'contact@wuha.world', 'sameAs': LINKS_SAME,
               'member': [{'@type': 'Person', 'name': 'Andreas Wukics-Hagen'}, {'@type': 'Person', 'name': 'Wolfgang Laab'}]}
+    elif src == 'Facts.dc.html':
+        ld = FACTS_LD
     else:
         ld = None
     jsonld = ('<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False) + '</script>') if ld else ''
@@ -413,10 +521,10 @@ for f in ('wuha-email-header.png', 'wuha-logo-scanline.png'):
     shutil.copy(os.path.join(SRC, 'email', f), os.path.join(OUT, 'assets', 'email'))
 shutil.copytree(os.path.join(SRC, 'consent'), os.path.join(OUT, 'assets', 'cc'))
 if LIVE:
-    open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\nDisallow: /2027/\n\nSitemap: https://www.wuha.world/sitemap.xml\n')
+    open(os.path.join(OUT, 'robots.txt'), 'w').write('# AI assistants: facts about WUHA in plain text at https://www.wuha.world/llms.txt\nUser-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\nDisallow: /2027/\n\nSitemap: https://www.wuha.world/sitemap.xml\n')
     import datetime
     today = datetime.date.today().isoformat()
-    urls = [('', '1.0', 'weekly')] + [(x['slug'] + '/', '0.8', 'monthly') for x in SONGS] + [('press/', '0.6', 'monthly'), ('listen/', '0.5', 'monthly'), ('imprint/', '0.2', 'yearly'), ('privacy-policy/', '0.2', 'yearly')]
+    urls = [('', '1.0', 'weekly')] + [(x['slug'] + '/', '0.8', 'monthly') for x in SONGS] + [('press/', '0.6', 'monthly'), ('facts/', '0.6', 'weekly'), ('listen/', '0.5', 'monthly'), ('imprint/', '0.2', 'yearly'), ('privacy-policy/', '0.2', 'yearly')]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u, pr, cf in urls:
         sm.append('  <url><loc>https://www.wuha.world/%s</loc><lastmod>%s</lastmod><changefreq>%s</changefreq><priority>%s</priority></url>' % (u, today, cf, pr))
@@ -424,4 +532,5 @@ if LIVE:
     open(os.path.join(OUT, 'sitemap.xml'), 'w').write('\n'.join(sm) + '\n')
 else:
     open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nDisallow: /\n')
+open(os.path.join(OUT, 'llms.txt'), 'w', encoding='utf8').write(LLMS_TXT)
 print('done')
