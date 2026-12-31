@@ -53,5 +53,17 @@
     "Nothing Is Forever"
    ]
   }
- ]
+ ],
+ "countries": [
+  "Italy",
+  "Indonesia",
+  "Germany",
+  "Chile",
+  "South Africa",
+  "Colombia",
+  "United Kingdom",
+  "Austria",
+  "Peru"
+ ],
+ "countries_asof": "2026-12-15"
 }
