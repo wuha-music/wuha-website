@@ -1,9 +1,9 @@
 {
- "fans": 1996,
+ "fans": 1995,
  "playlists": 62,
  "placements": 78,
- "followers": 34690,
- "asof": "2026-12-30",
+ "followers": 34729,
+ "asof": "2026-12-31",
  "top": [
   {
    "name": "Pop Island",
@@ -16,7 +16,7 @@
   {
    "name": "New Music",
    "url": "https://open.spotify.com/playlist/7sOSPbaRLSkgrGTLnPnLIP",
-   "followers": 2092,
+   "followers": 2108,
    "songs": [
     "Rainbow Eyes"
    ]
