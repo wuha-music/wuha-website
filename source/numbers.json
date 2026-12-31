@@ -1,5 +1,5 @@
 {
- "fans": 1982,
+ "fans": 1996,
  "playlists": 62,
  "placements": 78,
  "followers": 34690,
@@ -56,14 +56,12 @@
  ],
  "countries": [
   "Italy",
-  "Indonesia",
   "Germany",
-  "Chile",
-  "South Africa",
-  "Colombia",
-  "United Kingdom",
   "Austria",
-  "Peru"
+  "Indonesia",
+  "Philippines",
+  "Chile",
+  "Colombia"
  ],
- "countries_asof": "2026-12-15"
+ "countries_asof": "2026-12-29"
 }
