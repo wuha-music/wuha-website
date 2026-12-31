@@ -284,13 +284,33 @@ def dashboard_numbers():
         asof=F['updated'][:10],
         top=[dict(name=e['name'], url=e['url'], followers=e.get('followers') or fol(e.get('followers_text')),
                   songs=[x['title'] for x in sorted(e.get('songs', []), key=lambda x: x.get('pos') or 9999)]) for e in top])
+def dashboard_countries():
+    # data/imports/laender.csv: stand,platz,land (country names in English, newest "stand" wins)
+    import csv, io, urllib.request
+    url = 'https://raw.githubusercontent.com/wuha-music/wuha-dashboard/main/data/imports/laender.csv'
+    rows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(url, timeout=30).read().decode('utf-8-sig'))))
+    stand = max(r['stand'].strip() for r in rows)
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', stand):
+        raise ValueError('bad date %r' % stand)
+    rows = sorted((r for r in rows if r['stand'].strip() == stand), key=lambda r: int(r['platz']))
+    names = [r['land'].strip() for r in rows][:9]
+    if len(names) < 5 or len(set(names)) != len(names) or not all(re.fullmatch(r"[A-Za-z][A-Za-z .'-]+", n) for n in names):
+        raise ValueError('bad country list %r' % names)
+    return dict(countries=names, countries_asof=stand)
+_cache = json.load(open(NUM_CACHE, encoding='utf8'))
 try:
     NUM = dashboard_numbers()
-    json.dump(NUM, open(NUM_CACHE, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print('numbers from dashboard, as of', NUM['asof'])
 except Exception as e:
-    print('dashboard not reachable (%s), using source/numbers.json' % e)
-    NUM = json.load(open(NUM_CACHE, encoding='utf8'))
+    print('::warning::dashboard not reachable (%s), using source/numbers.json' % e)
+    NUM = {k: v for k, v in _cache.items() if not k.startswith('countries')}
+try:
+    NUM.update(dashboard_countries())
+    print('countries from dashboard, as of', NUM['countries_asof'])
+except Exception as e:
+    print('::warning::country list not usable (%s), using source/numbers.json' % e)
+    NUM.update(countries=_cache['countries'], countries_asof=_cache['countries_asof'])
+json.dump(NUM, open(NUM_CACHE, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
 
 def nice_song(t):
     return re.sub(r'\s+-\s+(.+)$', r' (\1)', t)
@@ -305,9 +325,29 @@ TOP_PL = ''.join(
     % (t['url'], esc(nice_pl(t['name'])), esc(nice_pl(t['name'])), esc(', '.join(nice_song(x) for x in t['songs'])), '{:,}'.format(t['followers']))
     for t in NUM['top'])
 
+COUNTRIES = NUM['countries']
+C_ASOF = '.'.join(reversed(NUM['countries_asof'].split('-')))
+REGIONS = {
+    'Europe': 'Italy Germany Austria Switzerland France Spain Portugal Netherlands Belgium Luxembourg Ireland Denmark Sweden Norway Finland Iceland Poland Czechia Slovakia Hungary Slovenia Croatia Serbia Romania Bulgaria Greece Ukraine Estonia Latvia Lithuania Albania Malta Cyprus|United Kingdom|Czech Republic|Bosnia and Herzegovina|North Macedonia',
+    'Southeast Asia': 'Indonesia Philippines Malaysia Singapore Thailand Vietnam Cambodia Myanmar Laos',
+    'Asia': 'India Japan Taiwan Pakistan Bangladesh Nepal China Kazakhstan|South Korea|Hong Kong|Sri Lanka',
+    'Middle East': 'Turkey Israel Lebanon Jordan Iraq Qatar Kuwait Bahrain Oman|Saudi Arabia|United Arab Emirates',
+    'Africa': 'Nigeria Kenya Ghana Egypt Morocco Algeria Tunisia Uganda Tanzania Ethiopia Senegal|South Africa',
+    'Americas': 'Chile Colombia Peru Mexico Brazil Argentina Ecuador Bolivia Uruguay Paraguay Venezuela Guatemala Honduras Nicaragua Panama Canada|United States|Costa Rica|El Salvador|Dominican Republic|Puerto Rico',
+    'Oceania': 'Australia|New Zealand',
+}
+REGION = {}
+for _r, _t in REGIONS.items():
+    _single, *_multi = _t.split('|')
+    REGION.update({n: _r for n in _multi + _single.split()})
+TOP_C = ''.join(
+    '<li style="display: flex; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1E1E1E;">'
+    '<span style="flex: 0 0 32px; font-family: Anton, Impact, sans-serif; font-size: 20px; color: %s;">%02d</span>'
+    '<span style="flex: 1 1 auto; font-family: Anton, Impact, sans-serif; font-size: 24px; letter-spacing: 0.04em; text-transform: uppercase;">%s</span>'
+    '<span style="font-family: Inter, sans-serif; font-weight: 500; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: #8A8A8A;">%s</span></li>'
+    % ('#FF2E88' if i < 4 else '#5A5A5A', i, esc(c), REGION.get(c, '')) for i, c in enumerate(COUNTRIES, 1))
+
 # ---- Facts page for AI, search and press (/facts/ + /llms.txt) ----
-_main = open(os.path.join(P, 'Main.dc.html'), encoding='utf8').read()
-COUNTRIES = re.findall(r'text-transform: uppercase;">([A-Za-z ]+)</span><span style="font-family: Inter', _main)[:9]
 SITE = 'https://www.wuha.world/'
 PROFILES = [('Spotify', 'https://open.spotify.com/artist/2Xa5A0dIwmZt8OBZrTv4qQ'), ('Apple Music', 'https://music.apple.com/at/artist/wuha/1790726364'),
             ('YouTube', 'https://www.youtube.com/@wuha_music'), ('Instagram', 'https://www.instagram.com/wuha_music/'), ('TikTok', 'https://www.tiktok.com/@wuha_music'),
@@ -376,7 +416,7 @@ FACTS_HTML = '\n'.join([
             ('Fans', '{:,} followers on all channels'.format(NUM['fans'])),
             ('Spotify playlists', '{:,} playlists with {:,} placements'.format(NUM['playlists'], NUM['placements'])),
             ('Playlist reach', '{:,} playlist followers'.format(NUM['followers'])),
-            ('Top countries', ', '.join(COUNTRIES) + ' (Spotify listeners, last 28 days)')]) + '</dl>',
+            ('Top countries', ', '.join(COUNTRIES) + ' (Spotify listeners, 28 days up to %s)' % C_ASOF)]) + '</dl>',
     _H2 % 'Questions and answers',
     ''.join('<h3 style="margin: 18px 0 0; font-size: 17px; color: #F5F5F5;">%s</h3>' % esc(q) + _p(esc(a)) for q, a in FAQ),
     _H2 % 'Official profiles',
@@ -394,7 +434,7 @@ LLMS_TXT = '\n'.join([
     '## Numbers (as of %s)' % NUM['asof'], '',
     '- Fans on all channels: {:,}'.format(NUM['fans']),
     '- Spotify playlists: {:,} ({:,} placements, {:,} playlist followers)'.format(NUM['playlists'], NUM['placements'], NUM['followers']),
-    '- Top countries (Spotify listeners, last 28 days): ' + ', '.join(COUNTRIES), '',
+    '- Top countries (Spotify listeners, 28 days up to %s): ' % NUM['countries_asof'] + ', '.join(COUNTRIES), '',
     '## FAQ', ''] + ['- **%s** %s' % qa for qa in FAQ] + ['',
     '## Pages', '',
     '- [Facts](%sfacts/): this fact sheet as a web page' % SITE,
@@ -421,7 +461,7 @@ for page in PAGES:
                navHidden='true', navTransform='translateY(-100%)', navOpacity='0', navVisibility='hidden', navDelay='450ms', navTab='-1',
                navBg='rgba(10,10,10,1)', navPad='22px', logoH='34px',
                featured=dict(links=featured), songs=songs, videos=videos, airplays=airplays, channels=channels,
-               num=dict({k: '{:,}'.format(NUM[k]) for k in ('fans', 'playlists', 'followers', 'placements')}, asof='.'.join(reversed(NUM['asof'].split('-')))))
+               num=dict({k: '{:,}'.format(NUM[k]) for k in ('fans', 'playlists', 'followers', 'placements')}, asof='.'.join(reversed(NUM['asof'].split('-'))), casof=C_ASOF))
     if song:
         ctx['song'] = dict(song, coverSrc='/_blob/' + song['cover'], hasIswc=bool(song['iswc']),
                            creditRows=[dict(k=k, v=v) for k, v in song['credits']],
@@ -429,7 +469,7 @@ for page in PAGES:
         ctx['others'] = [dict(title=o['title'], short=o['short'], coverSrc='/_blob/' + o['cover'], href='../' + o['slug'] + '/') for o in SONGS if o['slug'] != song['slug']]
     for k in ('fans', 'playlists', 'followers', 'placements'):
         body = body.replace('">{{num.%s}}</strong>' % k, '" data-count="%d">{{num.%s}}</strong>' % (NUM[k], k))
-    body = body.replace('<!--TOP_PLAYLISTS-->', TOP_PL).replace('<!--FACTS-->', FACTS_HTML)
+    body = body.replace('<!--TOP_PLAYLISTS-->', TOP_PL).replace('<!--TOP_COUNTRIES-->', TOP_C).replace('<!--FACTS-->', FACTS_HTML)
     html = render(body, ctx)
     html = re.sub(r'/_blob/([0-9a-f]{32})', lambda m: B(m.group(1), depth), html)
     # song cover/blob refs inside data were ids: map bare ids too
