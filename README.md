@@ -13,10 +13,13 @@ Lokal bauen: `pip install pillow && python source/build.py`
 
 ## Newsletter
 
-`wordpress-plugin/wuha-subscribe.php` wird nach `wp-content/plugins/wuha-subscribe/` im WordPress hochgeladen und dort unter **Plugins** aktiviert.
-Das Formular schickt die Anmeldung an `https://www.wuha.world/wp-admin/admin-ajax.php` (Aktion `wuha_subscribe`).
-Das Plugin sucht die MailPoet-Listen über ihren Namen ("English" / "Deutsch"), trägt die Adresse ein und MailPoet schickt die Bestätigungsmail (Doppel-Opt-in).
-Schutz: nur von wuha.world, unsichtbares Bot-Feld, max. 5 Anmeldungen pro IP und Stunde.
+Eigenes WordPress-Plugin „WUHA Subscribe“ in `wordpress-plugin/`. Der Deploy lädt es nach `wp-content/plugins/wuha-subscribe/`. Aktiviert wird es im WordPress unter **Plugins**, bedient unter **WUHA Newsletter**.
+
+- **Anmeldung:** Das Formular schickt an `https://www.wuha.world/wp-admin/admin-ajax.php` (Aktion `wuha_subscribe`). Das Plugin trägt die Adresse in die Liste der gewählten Sprache ein (English / Deutsch) und schickt die Bestätigungsmail (Doppel-Opt-in).
+- **Versand:** über SMTP (world4you), Standard 20 Mails pro Minute. Ein Newsletter pro Sprache. Statistik: Öffnungen, Klicks, Abmeldungen, Fehler.
+- **Schutz:** nur von wuha.world, unsichtbares Bot-Feld, Rechenaufgabe im Browser (Proof of Work), max. 3 Versuche pro IP und Stunde, max. 40 Anmeldungen pro Tag.
+- **Einstellungen:** „Anmeldungen von der Website“ muss auf „über WUHA Newsletter“ stehen. Der Standard nach der Installation ist noch MailPoet.
+- **Dateien:** `wuha-subscribe.php` (Anmeldung, Bot-Schutz), `inc/nl-core.php` (Listen, Mails, Versand, Statistik), `inc/nl-admin.php` (Oberfläche im Dashboard).
 
 ## Messung (für Meta, TikTok, Google über den Tag Manager)
 
